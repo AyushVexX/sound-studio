@@ -1,76 +1,92 @@
 package aai.clearblocks;
+
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.SliderWidget;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
-import net.minecraft.util.math.MathHelper;
 
 public class StudioScreen extends Screen {
-    private static final int[] COLORS = {0xFF4ADE80, 0xFFF87171, 0xFFFBBF24, 0xFF38BDF8, 0xFFC084FC, 0xFFF472B6};
+    private static final int[] C = {0xFF00E676, 0xFFFF5252, 0xFFFFD600, 0xFF00B0FF, 0xFFD500F9, 0xFFFF4081};
+    private static final String[] PRESETS = {"Building", "Mining", "Cinema", "ASMR"};
+    private static final float[][] VALUES = {
+        {1f, 1f, .7f, .5f, .5f, .4f}, {.9f, 1f, .5f, .4f, .8f, .3f},
+        {.8f, .8f, .6f, .8f, .6f, .8f}, {1f, 1f, 1f, .2f, 0f, 0f}};
+    private int x, dragging = -1;
+
     public StudioScreen() { super(Text.literal("AAI Sound Studio")); }
 
-    @Override protected void init() {
-        Config c = Config.INSTANCE;
-        int left = width / 2 - 154, right = width / 2 + 6;
-        for (int i = 0; i < 6; i++) addDrawableChild(new Volume(left, 44 + i * 22, i));
-        button(right, 44, 148, "Style: " + Config.STYLES[c.style], () -> c.style = (c.style + 1) % 4);
-        button(right, 66, 148, "Combo pitch: " + (c.combo ? "ON" : "OFF"), () -> c.combo = !c.combo);
-        button(right, 88, 148, "Recording: " + (Config.recording ? "ON" : "OFF"), () -> ClearBlocks.toggleRecording(client));
-        button(right, 110, 148, "♪ Test place", () -> play(SoundEvents.BLOCK_AMETHYST_BLOCK_PLACE));
-        button(right, 132, 148, "♪ Test break", () -> play(SoundEvents.BLOCK_AMETHYST_BLOCK_BREAK));
-        button(right, 154, 148, "Done", this::close);
-        preset(0, "Building", 1f, 1f, .7f, .5f, .5f, .4f);
-        preset(1, "Mining", .9f, 1f, .5f, .4f, .8f, .3f);
-        preset(2, "Cinematic", .8f, .8f, .6f, .8f, .6f, .8f);
-        preset(3, "ASMR", 1f, 1f, 1f, .2f, 0f, 0f);
+    @Override protected void init() { x = width / 2 - 150; }
+
+    private void tile(DrawContext ctx, int tx, int ty, int w, String label, int color, boolean on) {
+        ctx.fill(tx, ty, tx + w, ty + 18, on ? color : 0xFF23232F);
+        ctx.fill(tx, ty + 16, tx + w, ty + 18, color);
+        ctx.drawCenteredTextWithShadow(textRenderer, label, tx + w / 2, ty + 5, 0xFFFFFFFF);
     }
-    private void preset(int n, String name, float... values) {
-        button(width / 2 - 154 + n * 78, 182, 74, name, () -> Config.INSTANCE.vol = values.clone());
-    }
-    private void button(int x, int y, int w, String label, Runnable action) {
-        addDrawableChild(ButtonWidget.builder(Text.literal(label), b -> {
-            action.run();
-            if (client.currentScreen == this) clearAndInit();
-        }).dimensions(x, y, w, 20).build());
-    }
-    private void play(SoundEvent sound) {
-        if (client.player != null) client.player.playSound(sound, 1f, 1f);
-    }
-    private int rainbow(float offset) {
-        float hue = (System.currentTimeMillis() % 4000) / 4000f + offset;
-        return 0xFF000000 | MathHelper.hsvToRgb(hue % 1f, 0.7f, 1f);
-    }
-    @Override public void renderBackground(DrawContext ctx, int mx, int my, float delta) {
-        ctx.fillGradient(0, 0, width, height, 0xE61E0A3C, 0xE6062B45);
-        int x = width / 2 - 164;
-        ctx.fill(x, 6, x + 328, 232, 0xB0101020);
-        for (int i = 0; i < 328; i += 4) {
-            int color = rainbow(i / 328f);
-            ctx.fill(x + i, 6, x + i + 4, 9, color);
-            ctx.fill(x + i, 229, x + i + 4, 232, color);
-        }
-    }
+
     @Override public void render(DrawContext ctx, int mx, int my, float delta) {
+        Config c = Config.INSTANCE;
+        ctx.fill(x - 8, 4, x + 308, 234, 0xF00B0B12);
+        ctx.fillGradient(x - 8, 4, x + 308, 26, 0xFF7C4DFF, 0xFF00B8D4);
+        ctx.drawCenteredTextWithShadow(textRenderer, "✦ AAI SOUND STUDIO ✦", width / 2, 11, 0xFFFFFFFF);
+
+        tile(ctx, x, 32, 72, "Break " + (c.boostBreak ? "ON" : "OFF"), 0xFFE53935, c.boostBreak);
+        tile(ctx, x + 76, 32, 72, "Combo " + (c.combo ? "ON" : "OFF"), 0xFF8E24AA, c.combo);
+        tile(ctx, x + 152, 32, 72, "Rec " + (Config.recording ? "ON" : "OFF"), 0xFFFF6D00, Config.recording);
+        tile(ctx, x + 228, 32, 72, Config.STYLES[c.style], 0xFF1E88E5, true);
+
+        for (int i = 0; i < 6; i++) {
+            int y = 56 + i * 22;
+            ctx.fill(x, y, x + 300, y + 18, 0xFF1A1A26);
+            ctx.fill(x, y, x + Math.round(300 * c.vol[i]), y + 18, (C[i] & 0x00FFFFFF) | 0x99000000);
+            ctx.fill(x, y, x + 3, y + 18, C[i]);
+            ctx.drawTextWithShadow(textRenderer, Config.NAMES[i], x + 9, y + 5, 0xFFFFFFFF);
+            ctx.drawTextWithShadow(textRenderer, Math.round(c.vol[i] * 100) + "%", x + 268, y + 5, 0xFFFFFFFF);
+        }
+        for (int i = 0; i < 4; i++) tile(ctx, x + i * 76, 190, 72, PRESETS[i], C[i + 2], false);
+        ctx.fill(x, 213, x + 300, 229, 0xFFD81B60);
+        ctx.drawCenteredTextWithShadow(textRenderer, "DEVELOPED BY AAI", width / 2, 217, 0xFFFFFFFF);
         super.render(ctx, mx, my, delta);
-        ctx.drawCenteredTextWithShadow(textRenderer, "✦ AAI SOUND STUDIO ✦", width / 2, 18, rainbow(0));
-        ctx.drawCenteredTextWithShadow(textRenderer, Config.recording ? "● REC MODE" : "Make every block sound great", width / 2, 30, Config.recording ? 0xFFFF5555 : 0xFFB8C4FF);
-        for (int i = 0; i < 6; i++) ctx.fill(width / 2 - 160, 44 + i * 22, width / 2 - 156, 64 + i * 22, COLORS[i]);
-        ctx.drawCenteredTextWithShadow(textRenderer, "DEVELOPED BY AAI", width / 2, 212, rainbow(0.5f));
     }
+
+    private void slide(double mx) {
+        Config.INSTANCE.vol[dragging] = (float) Math.max(0, Math.min(1, (mx - x) / 300.0));
+    }
+
+    @Override public boolean mouseClicked(Click click, boolean doubled) {
+        Config c = Config.INSTANCE;
+        double mx = click.x(), my = click.y();
+        if (mx < x || mx >= x + 300) return super.mouseClicked(click, doubled);
+        int col = (int) (mx - x) / 76;
+        if (my >= 32 && my < 50) {
+            if (col == 0) c.boostBreak = !c.boostBreak;
+            else if (col == 1) c.combo = !c.combo;
+            else if (col == 2) ClearBlocks.toggleRecording(client);
+            else c.style = (c.style + 1) % 4;
+            return true;
+        }
+        if (my >= 56 && my < 188) {
+            dragging = (int) (my - 56) / 22;
+            slide(mx);
+            return true;
+        }
+        if (my >= 190 && my < 208) {
+            c.vol = VALUES[col].clone();
+            return true;
+        }
+        return super.mouseClicked(click, doubled);
+    }
+
+    @Override public boolean mouseDragged(Click click, double dx, double dy) {
+        if (dragging < 0) return super.mouseDragged(click, dx, dy);
+        slide(click.x());
+        return true;
+    }
+
+    @Override public boolean mouseReleased(Click click) {
+        dragging = -1;
+        return super.mouseReleased(click);
+    }
+
     @Override public void removed() { Config.INSTANCE.save(); }
     @Override public boolean shouldPause() { return false; }
-
-    private static class Volume extends SliderWidget {
-        private final int i;
-        Volume(int x, int y, int i) {
-            super(x, y, 148, 20, Text.empty(), Config.INSTANCE.vol[i]);
-            this.i = i;
-            updateMessage();
-        }
-        @Override protected void updateMessage() { setMessage(Text.literal(Config.NAMES[i] + ": " + Math.round(value * 100) + "%")); }
-        @Override protected void applyValue() { Config.INSTANCE.vol[i] = (float) value; }
-    }
 }
