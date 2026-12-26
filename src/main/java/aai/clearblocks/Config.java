@@ -9,7 +9,7 @@ public class Config {
     public float[] vol = {1f, 1f, 0.8f, 0.6f, 0.65f, 0.5f};
     public int style = 0;
     public boolean combo = true;
-        public boolean boostBreak = false;
+    public boolean boostBreak = false;
     public static transient boolean recording;
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("clearblocks.json");
     public static Config INSTANCE = load();
